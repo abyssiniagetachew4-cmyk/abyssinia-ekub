@@ -1,0 +1,30 @@
+import { randomBytes } from "node:crypto";
+import assert from "node:assert/strict";
+import { compare } from "bcryptjs";
+import { seedDemo } from "../prisma/demo.mjs";
+import { dashboardQuery, pendingQuery } from "../src/lib/dashboard.ts";
+import { withTestDatabase } from "./test-database.mjs";
+
+await withTestDatabase(async db => {
+  const password = randomBytes(24).toString("hex");
+  await assert.rejects(seedDemo(db,""), /DEMO_PASSWORD/);
+  assert.equal(await seedDemo(db,password),true);
+  const original = await db.contribution.findMany({orderBy:{id:"asc"}});
+  assert.equal(original.length,13);
+  assert.equal(await seedDemo(db,randomBytes(24).toString("hex")),false);
+  assert.deepEqual(await db.contribution.findMany({orderBy:{id:"asc"}}),original);
+  assert.equal(await db.user.count(),5);
+  assert.equal(await db.equb.count(),2);
+  const get = alias => db.user.findUniqueOrThrow({where:{email:alias+"@example.invalid"}});
+  const abel = await get("abel");
+  assert.ok(await compare(password,abel.passwordHash));
+  const [weekly] = await db.equb.findMany(dashboardQuery(abel.id));
+  assert.equal(weekly.rounds.length,5);
+  assert.equal(weekly.rounds[0].payout.amountSantim,400000n);
+  assert.equal(weekly.rounds[0].debts[0].amountSantim,100000);
+  assert.equal(weekly.rounds[1].contributions[0].status,"PENDING");
+  const [sara] = await db.equb.findMany(dashboardQuery((await get("sara")).id));
+  assert.equal(sara.rounds[1].contributions[0].status,"REJECTED");
+  assert.equal((await db.membership.findMany(pendingQuery((await get("lily")).id)))[0].requestedShares,2);
+  console.log("Demo sign-in hash, dashboards, ledger and second seed verified.");
+});

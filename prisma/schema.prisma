@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EqubStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+}
+
+enum Frequency {
+  WEEKLY
+  MONTHLY
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  organized    Equb[]
+  memberships  Membership[]
+  auditLogs    AuditLog[]
+  discoveryAt  DateTime?
+  reports      Report[]
+}
+
+model Equb {
+  id           String       @id @default(cuid())
+  name         String
+  isPublic     Boolean @default(false)
+  description  String @default("")
+  maxShares    Int @default(100)
+  reports      Report[]
+  amountSantim Int
+  lateFeeSantim Int         @default(0)
+  frequency    Frequency
+  startDate    DateTime
+  drawTime     String @default("18:00")
+  status       EqubStatus   @default(DRAFT)
+  inviteCode   String       @unique @default(cuid())
+  organizerId  String
+  organizer    User         @relation(fields: [organizerId], references: [id])
+  memberships  Membership[]
+  rounds       Round[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime     @default(now())
+  @@index([isPublic, status, startDate])
+}
+
+model Report {
+  id String @id @default(cuid())
+  reporterId String
+  equbId String
+  createdAt DateTime @default(now())
+  reporter User @relation(fields: [reporterId], references: [id])
+  equb Equb @relation(fields: [equbId], references: [id])
+  @@unique([reporterId, equbId])
+}
+
+model Membership {
+  id       String  @id @default(cuid())
+  userId   String
+  equbId   String
+  approved Boolean @default(false)
+  rulesAcceptedAt DateTime?
+  seenAt DateTime?
+  requestedShares Int @default(1)
+  user     User    @relation(fields: [userId], references: [id])
+  equb     Equb    @relation(fields: [equbId], references: [id])
+  shares   Share[]
+
+  @@unique([userId, equbId])
+}
+
+model Share {
+  id            String         @id @default(cuid())
+  membershipId  String
+  membership    Membership     @relation(fields: [membershipId], references: [id])
+  contributions Contribution[]
+  wonRound      Round?
+  debts Debt[]
+}
+
+model Round {
+  id            String         @id @default(cuid())
+  equbId        String
+  number        Int
+  dueDate       DateTime
+  winnerShareId String?        @unique
+  drawnAt       DateTime?
+  postponedAt   DateTime?
+  fallbackReason String?
+  winnerName String?
+  winnerUserId String?
+  debts Debt[]
+  equb          Equb           @relation(fields: [equbId], references: [id])
+  winnerShare   Share?         @relation(fields: [winnerShareId], references: [id])
+  contributions Contribution[]
+  payout        Payout?
+
+  @@unique([equbId, number])
+}
+
+model Contribution {
+  id           String         @id @default(cuid())
+  shareId      String
+  roundId      String
+  amountSantim Int
+  lateFeeSantim Int           @default(0)
+  actorId      String?
+  reference    String?
+  status       PaymentStatus  @default(PENDING)
+  correctsId   String?
+  share        Share          @relation(fields: [shareId], references: [id])
+  round        Round          @relation(fields: [roundId], references: [id])
+  corrects     Contribution?  @relation("Correction", fields: [correctsId], references: [id])
+  corrections  Contribution[] @relation("Correction")
+  createdAt    DateTime       @default(now())
+}
+
+model Payout {
+  id            String   @id @default(cuid())
+  roundId       String   @unique
+  amountSantim  BigInt
+  settlements Settlement[]
+  guarantorName String
+  round         Round    @relation(fields: [roundId], references: [id])
+  paidAt        DateTime @default(now())
+}
+
+model Debt {
+  id String @id @default(cuid())
+  roundId String
+  shareId String
+  amountSantim Int
+  round Round @relation(fields: [roundId], references: [id])
+  share Share @relation(fields: [shareId], references: [id])
+  settlements Settlement[]
+  @@unique([roundId, shareId])
+}
+
+model Settlement {
+  id String @id @default(cuid())
+  payoutId String
+  debtId String
+  amountSantim Int
+  payout Payout @relation(fields: [payoutId], references: [id])
+  debt Debt @relation(fields: [debtId], references: [id])
+  @@unique([payoutId, debtId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  equbId    String
+  actorId   String
+  action    String
+  details   Json?
+  equb      Equb     @relation(fields: [equbId], references: [id])
+  actor     User     @relation(fields: [actorId], references: [id])
+  createdAt DateTime @default(now())
+}
