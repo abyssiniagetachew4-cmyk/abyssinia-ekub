@@ -8,7 +8,7 @@ import { Bell, CirclePlus, Compass, LayoutDashboard, LogOut, Moon, Sun, UserRoun
 import Language from "./language";
 import { logout } from "./actions";
 
-export default function Navigation({ name, dark }: { name?: string; dark: boolean }) {
+export default function Navigation({ name, dark, home, avatarKey }: { avatarKey?: string | null; home: string; name?: string; dark: boolean }) {
   const t = useTranslations();
   const path = usePathname();
   const [night, setNight] = useState(dark);
@@ -20,10 +20,10 @@ export default function Navigation({ name, dark }: { name?: string; dark: boolea
   }
   return <header className="mast">
     <div className="bar">
-      <Link className="brand" href={name ? "/dashboard" : "/"}><i aria-hidden/>{t("brand")}</Link>
+      <Link className="brand" href={home}><i aria-hidden/>{t("brand")}</Link>
       {name && <nav className="destinations" aria-label={t("navigation")}>
-        <Link href="/dashboard" aria-current={path === "/dashboard"}>
-          <LayoutDashboard/>{t("dashboard")}
+        <Link href={home} aria-current={path === home}>
+          <LayoutDashboard/>{t(home === "/admin" ? "platformAdmin" : "dashboard")}
         </Link>
         <Link href="/discover" aria-current={path.startsWith("/discover")}>
           <Compass/>{t("explore")}
@@ -31,7 +31,7 @@ export default function Navigation({ name, dark }: { name?: string; dark: boolea
         <Link href="/ekubs/new" aria-current={path === "/ekubs/new"}>
           <CirclePlus/>{t("createShort")}
         </Link>
-        <Link href="/dashboard#reminders"><Bell/>{t("reminders")}</Link>
+        <Link href="/notifications" aria-current={path === "/notifications"} title={t("alerts")}><Bell/>{t("reminders")}</Link>
         <Link href="/profile" aria-current={path === "/profile"}>
           <UserRound/>{t("profile")}
         </Link>
@@ -42,7 +42,7 @@ export default function Navigation({ name, dark }: { name?: string; dark: boolea
           {night ? <Sun/> : <Moon/>}
         </button>
         {name && <>
-          <Link href="/profile" className="avatar" title={name} aria-label={t("profile")}>{name.slice(0,1)}</Link>
+          <Link href="/profile" className="avatar" style={avatarKey ? { backgroundImage: `url(/profile/photo?v=${avatarKey})` } : undefined} title={name} aria-label={t("profile")}>{!avatarKey && name.slice(0,1)}</Link>
           <form action={logout}><button className="iconButton" title={t("logout")} aria-label={t("logout")}><LogOut/></button></form>
         </>}
       </div>

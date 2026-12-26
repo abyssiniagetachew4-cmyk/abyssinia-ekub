@@ -1,3 +1,4 @@
+import { dashboardPath } from "@/lib/admin";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
@@ -9,6 +10,7 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
-  if (await currentUser()) redirect("/dashboard");
+  const user = await currentUser();
+  if (user) redirect(dashboardPath(user.id));
   return <AuthForm signup={false} />;
 }

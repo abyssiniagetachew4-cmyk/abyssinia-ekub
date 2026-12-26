@@ -28,7 +28,13 @@ model User {
   id           String       @id @default(cuid())
   name         String
   email        String       @unique
+  phone        String?
+  avatar       Bytes?
+  avatarKey    String?
   passwordHash String
+  sessionVersion Int @default(0)
+  resetDigest String?
+  resetExpires DateTime?
   createdAt    DateTime     @default(now())
   organized    Equb[]
   memberships  Membership[]
@@ -114,7 +120,14 @@ model Round {
   @@unique([equbId, number])
 }
 
+model Evidence {
+  contributionId String @id
+  contribution Contribution @relation(fields: [contributionId], references: [id])
+  image Bytes
+}
+
 model Contribution {
+  evidence Evidence?
   id           String         @id @default(cuid())
   shareId      String
   roundId      String

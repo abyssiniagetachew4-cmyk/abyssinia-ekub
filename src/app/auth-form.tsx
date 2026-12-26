@@ -36,6 +36,7 @@ export default function AuthForm({ signup, invite, listing }: { signup: boolean;
       {error && <p role="alert">{t(t.has(error) ? error : "errors.fields")}</p>}
       <button disabled={pending}>{pending ? t("wait") : signup ? t("register") : t("login")} <ArrowRight/></button>
     </LocalizedForm>
+    {!signup && <footer><Link href="/forgot-password">{t("forgot")}</Link></footer>}
     <footer>{signup ? t("registered") : t("newHere")} <Link href={alternate}>{signup ? t("login") : t("register")}</Link></footer>
     <footer><Link href="/discover"><Compass/>{t("discover")}</Link></footer>
     </div>

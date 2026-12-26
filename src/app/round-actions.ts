@@ -1,5 +1,6 @@
 "use server";
 
+import { normalizeEvidence } from "@/lib/evidence";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -31,8 +32,19 @@ export async function pay(_: string, form: FormData) {
   const user = await requireUser();
   const input = payment.safeParse(Object.fromEntries(form));
   if (!input.success) return "errors.payment";
+  const file = form.get("evidence");
+  let evidence;
+  if (file instanceof File && file.size) {
+    if (input.data.status !== "PENDING") return "invalidImage";
+    try {
+      evidence = await normalizeEvidence(file);
+    } catch {
+      return "invalidImage";
+    }
+  }
+  const data = { ...input.data, evidence };
   try {
-    const error = await prisma.$transaction(tx => recordPayment(tx, user.id, input.data), { timeout: 15000 });
+    const error = await prisma.$transaction(tx => recordPayment(tx, user.id, data), { timeout: 15000 });
     if (error) return error;
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;

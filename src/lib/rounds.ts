@@ -59,7 +59,7 @@ export async function startGroup(tx: Prisma.TransactionClient, groupId: string, 
 
 export type PaymentInput = {
   group: string; round: string; share: string; previous: string;
-  status: PaymentStatus; reference?: string;
+  status: PaymentStatus; reference?: string; evidence?: Uint8Array<ArrayBuffer>;
 };
 
 export async function recordPayment(tx: Prisma.TransactionClient, actorId: string, input: PaymentInput) {
@@ -103,6 +103,7 @@ export async function recordPayment(tx: Prisma.TransactionClient, actorId: strin
     const { lateFeeSantim } = charge(current.equb, current.dueDate, createdAt);
     await tx.contribution.create({ data: {
       ...base, amountSantim: current.equb.amountSantim, lateFeeSantim, reference: input.reference || null,
+      evidence: input.evidence ? { create: { image: input.evidence } } : undefined,
     } });
   } else {
     if (!head || !canReview(actorId, current.equb.organizerId, head.status, status))

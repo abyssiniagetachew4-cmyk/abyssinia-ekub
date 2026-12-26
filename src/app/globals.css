@@ -267,3 +267,74 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 6px
   .brand { max-width: 48%; }
   .tools .iconButton { width: 30px; }
 }
+
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:16px; margin-top:24px; }
+.metrics > *, .recent { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:20px; box-shadow:var(--shadow); }
+.metrics > * { font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+.metrics svg { margin-right:8px; color:var(--accent); }
+.metrics strong { display:block; color:var(--ink); font-size:clamp(20px,2vw,28px); margin:10px 0 4px; }
+.recent { margin-bottom:28px; }
+.receiptRow { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); padding:14px 0; margin-top:8px; }
+.receiptRow small { display:block; color:var(--muted); }
+.receipt { overflow-wrap:anywhere; }
+.receipt h2 { border-top:1px dashed var(--line); padding-top:20px; margin-top:20px; }
+@media print {
+  body:has(.receipt) :is(.mast,button) { display:none; }
+  body:has(.receipt), .receipt, .receipt * { background:white!important; color:black!important; box-shadow:none!important; }
+}
+
+.scopes { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0; }
+.scopes a { padding:9px 16px; border:1px solid var(--line); border-radius:24px; }
+.scopes [aria-current=true] { background:#00664f; color:white; }
+.reportScroll { overflow-x:auto; }
+.reportScroll table { width:100%; font-variant-numeric:tabular-nums; text-align:right; }
+.reportScroll :is(th,td) { padding:14px; border-bottom:1px solid var(--line); }
+.reportScroll th:first-child { text-align:left; white-space:nowrap; }
+.reportScroll tbody tr:last-child { background:var(--tint); font-weight:800; }
+
+.etaReveal { margin-block:16px; text-align:center; }
+.etaReveal button { min-height:40px; font-size:14px; padding:8px 14px; background:var(--tint); color:var(--accent); }
+.etaReveal button:hover { text-decoration:underline; }
+.etaStage {
+  position:relative; isolation:isolate; overflow:hidden; border-radius:18px; padding:34px 16px 26px;
+  background:url("/tibeb.svg") repeat-x top / 42px 15px, radial-gradient(ellipse at 50% 30%,#127259,#04382f 82%);
+  color:white; margin-bottom:10px;
+}
+.etaMedal {
+  width:76px; height:76px; display:grid; place-items:center; margin:auto;
+  border:3px solid #ffe7aa; border-radius:50%; color:#583506;
+  background:linear-gradient(135deg,#fff3bc,#efb248 65%,#ffe6a3);
+  box-shadow:0 0 0 5px #ffdd8033,0 8px 18px #06292070;
+}
+.etaMedal svg.lucide { width:38px; height:38px; }
+.etaResult strong { display:block; font-size:clamp(22px,3vw,30px); margin:18px 0 4px; line-height:1.35; }
+.etaResult span { color:#ffdf96; font-weight:700; }
+.etaBurst { position:absolute; inset:72px 50% auto; z-index:-1; }
+.etaBurst i { position:absolute; width:6px; height:11px; background:#ffce76; opacity:0; }
+.etaBurst i:nth-child(3n) { background:#97f3d1; border-radius:50%; }
+.etaBurst i:nth-child(3n+1) { background:#ff9279; }
+@media (prefers-reduced-motion:no-preference) {
+  .etaMedal { animation:etaRise .65s cubic-bezier(.2,.8,.35,1.35) both; }
+  .etaResult { animation:etaRise .48s .65s ease-out both; }
+  .etaBurst i { animation:etaScatter 1.25s var(--delay) ease-out both; }
+}
+@keyframes etaRise {
+  from { transform:translateY(18px) scale(.7); opacity:0; }
+  to { transform:none; opacity:1; }
+}
+@keyframes etaScatter {
+  0% { transform:rotate(var(--angle)) translateY(-30px); opacity:0; }
+  15%,55% { opacity:1; }
+  100% { transform:translateY(66px) rotate(var(--angle)) translateY(calc(-1 * var(--reach))) rotate(260deg); opacity:0; }
+}
+
+.adminSearch { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
+.adminSearch label { flex:1 1 260px; }
+.adminSearch button { width:auto; margin:0; }
+
+.avatar { background-size:cover; background-position:center; }
+.profileEditor,.installHelp { text-align:start; margin:24px 0; }
+.installApp { display:flex; margin:16px auto 0; }
+.inviteQr { text-align:center; margin:16px auto; }
+.inviteQr svg { max-width:100%; height:auto; border-radius:12px; margin:0 auto 12px; }
+@media (display-mode:standalone) { .installApp,.installHelp { display:none; } }

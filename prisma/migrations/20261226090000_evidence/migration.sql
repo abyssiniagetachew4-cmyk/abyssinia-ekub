@@ -1,0 +1,4 @@
+CREATE TABLE "Evidence" (
+  "contributionId" TEXT PRIMARY KEY REFERENCES "Contribution"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "image" BYTEA NOT NULL
+);

@@ -1,4 +1,5 @@
 import { getUi } from "@/i18n/ui";
+import { readWithRetry } from "@/lib/database-read";
 import { prisma } from "@/lib/prisma";
 import { charge } from "@/lib/rounds";
 import { pay } from "@/app/round-actions";
@@ -8,7 +9,7 @@ type Props = { groupId: string; userId: string; organizer: boolean };
 
 export default async function Payments({ groupId, userId, organizer }: Props) {
   const { t, format, etb } = await getUi();
-  const group = await prisma.equb.findFirst({
+  const group = await readWithRetry(() => prisma.equb.findFirst({
     where: { id: groupId, status: "ACTIVE", ...(organizer ? { organizerId: userId } :
       { memberships: { some: { userId, approved: true } } }) },
     select: {
@@ -18,10 +19,10 @@ export default async function Payments({ groupId, userId, organizer }: Props) {
         select: { id: true, number: true, dueDate: true, payout: { select: { id: true } } },
       },
     },
-  });
+  }));
   const round = group?.rounds.find(r => !r.payout);
   if (!group || !round) return <p>{t("noRound")}</p>;
-  const shares = await prisma.share.findMany({
+  const shares = await readWithRetry(() => prisma.share.findMany({
     where: { membership: { equbId: groupId, approved: true,
       ...(organizer ? { equb: { organizerId: userId } } : { userId }) } },
     orderBy: [{ membershipId: "asc" }, { id: "asc" }],
@@ -29,11 +30,11 @@ export default async function Payments({ groupId, userId, organizer }: Props) {
       id: true, membership: { select: { userId: true, user: { select: { name: true } } } },
       contributions: {
         where: { roundId: round.id }, orderBy: { createdAt: "asc" },
-        select: { id: true, status: true, reference: true, createdAt: true, amountSantim: true,
+        select: { id: true, actorId: true, evidence: { select: { contributionId: true } }, correctsId: true, status: true, reference: true, createdAt: true, amountSantim: true,
           lateFeeSantim: true, corrections: { select: { id: true } } },
       },
     },
-  });
+  }));
   const due = charge(group, round.dueDate, new Date());
   const confirmed = shares.filter(s => s.contributions.some(c => !c.corrections.length && c.status === "CONFIRMED"));
   return <>
@@ -59,7 +60,12 @@ export default async function Payments({ groupId, userId, organizer }: Props) {
         {head ? <>
           <p><b data-status={head.status}>{t(head.status)}</b> · {etb(head.amountSantim + head.lateFeeSantim)}</p>
           <p>{t("late", { amount: etb(head.lateFeeSantim) })}</p>
+          {head.status === "CONFIRMED" && (organizer || share.contributions.some(c => c.id === head.correctsId && c.actorId === userId)) && <p><a href={"/receipts/" + head.id}>{t("receipt")}</a></p>}
           {head.reference && <p>{t("reference", { value: head.reference })}</p>}
+          {share.contributions.map(c => c.evidence && (organizer || c.actorId === userId) &&
+            <p key={c.id}><a href={"/evidence/" + c.id} target="_blank" rel="noreferrer">
+              {t("viewImage")} · {format.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "medium" })}
+            </a></p>)}
           <details><summary>{t("paymentHistory")}</summary>
             {share.contributions.map(c => <p key={c.id}>
               {format.dateTime(c.createdAt, { dateStyle: "medium", timeStyle: "medium" })} · {t(c.status)} · {etb(c.amountSantim + c.lateFeeSantim)} {c.reference}
@@ -70,6 +76,7 @@ export default async function Payments({ groupId, userId, organizer }: Props) {
           <Submit action={pay} label={head ? t("resubmit") : t("submit")}>
             {fields}<input type="hidden" name="status" value="PENDING"/>
             <label>{t("paymentReference")}<input name="reference" maxLength={120}/></label>
+            <label>{t("attachImage")}<input type="file" name="evidence" accept="image/png,image/jpeg"/></label>
             <small>{t("paymentHint")}</small>
           </Submit>}
         {organizer && head?.status === "PENDING" && <>

@@ -1,18 +1,20 @@
+import { cache } from "react";
+import { readWithRetry } from "./database-read";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./prisma";
-import { verifySession } from "./auth";
+import { sessionClaims } from "./auth";
 
 export const cookieName = "__Host-equb";
 
-export async function currentUser() {
-  const id = await verifySession((await cookies()).get(cookieName)?.value);
-  if (!id) return null;
-  return prisma.user.findUnique({
-    where: { id },
-    select: { id: true, name: true, email: true },
-  });
-}
+export const currentUser = cache(async function currentUser() {
+  const claims = await sessionClaims((await cookies()).get(cookieName)?.value);
+  if (!claims) return null;
+  return readWithRetry(() => prisma.user.findUnique({
+    where: { id: claims.sub, sessionVersion: claims.version },
+    select: { id: true, name: true, email: true, avatarKey: true },
+  }));
+});
 
 export async function requireUser() {
   const user = await currentUser();

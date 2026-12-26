@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { getUi } from "@/i18n/ui";
 import { browse, filters } from "@/lib/ekub";
+import { readWithRetry } from "@/lib/database-read";
 import { prisma } from "@/lib/prisma";
 import { currentUser } from "@/lib/session";
 import { report } from "../ekub-actions";
@@ -18,10 +19,10 @@ export default async function Discover({ searchParams }: PageProps<"/discover">)
   const user = await currentUser();
   const raw = await searchParams;
   const parsed = filters.safeParse(raw);
-  const groups = parsed.success ? await browse(prisma, parsed.data) : [];
-  const reports = user ? await prisma.report.findMany({
+  const groups = parsed.success ? await readWithRetry(() => browse(prisma, parsed.data)) : [];
+  const reports = user ? await readWithRetry(() => prisma.report.findMany({
     where: { reporterId: user.id }, select: { equbId: true },
-  }) : [];
+  })) : [];
   const reported = new Set(reports.map(r => r.equbId));
   return <div className="overview">
     <header>

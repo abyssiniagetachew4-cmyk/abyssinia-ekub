@@ -1,3 +1,8 @@
+import Install from "./install";
+
+import { dashboardPath } from "@/lib/admin";
+import { connectionFailed } from "@/lib/database-read";
+import DatabaseUnavailable from "./database-unavailable";
 import { Suspense } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -12,7 +17,8 @@ export async function generateMetadata() {
   const t = await getTranslations();
   return {
     applicationName: t("brand"),
-    icons: { icon: "/mark.svg" },
+    manifest: "/manifest.webmanifest",
+    icons: { icon: "/mark.svg", apple: "/ekub-180.png" },
     title: { default: t("brand"), template: `%s | ${t("brand")}` },
     description: t("description"),
   };
@@ -27,13 +33,19 @@ export default function Layout({ children }: Props) {
 async function Document({ children }: Props) {
   const locale = await getLocale();
   const t = await getTranslations();
-  const user = await currentUser();
+  const user = await currentUser().catch(error => {
+    if (!connectionFailed(error)) throw error;
+    return undefined;
+  });
   const dark = (await cookies()).get("night")?.value === "1";
   return <html lang={locale} data-night={dark}><body>
     <NextIntlClientProvider>
-      <Navigation name={user?.name} dark={dark}/>
+      {user !== undefined && <Navigation home={user ? dashboardPath(user.id) : "/"} avatarKey={user?.avatarKey} name={user?.name} dark={dark}/>}
+      <Install/>
       <main>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>{children}</Suspense>
+        <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          {user === undefined ? <DatabaseUnavailable/> : children}
+        </Suspense>
       </main>
     </NextIntlClientProvider>
   </body></html>;

@@ -44,6 +44,34 @@ The seed runs in one transaction. A second run leaves existing demo records, pas
 - **Payouts.** The organizer records a guarantor and the actual distribution. Prior debts reduce the winner’s payout, oldest first, up to the amount collected. Example with five 1,000 ETB shares — B misses week two and wins week three. Of 5,000 ETB collected in week three, B receives 4,000 ETB and the previous winner recovers 1,000 ETB. Recording the payout opens the next round.
 - **Reminders.** The dashboard shows payments due within three calendar days, late or rejected payments and draws within 24 hours. Reminders appear in the app only.
 
+## Receipts and payment proof
+
+Apply the Evidence migration and regenerate Prisma Client before using uploads. Optional JPEG and PNG files (up to 800 KiB and 16 megapixels) are re-encoded as JPEG and stored in PostgreSQL. Only the original submitter and organizer can retrieve proof. Proof remains in the database after review, including rejected attempts. Include it in storage planning and backup access controls.
+
+The dashboard links to personal receipts for confirmed submissions, including completed rounds. Reversals remove the live receipt. Use the print dialog to save a PDF. The calendar switch on the dashboard changes displayed dates across the app. Start dates and monthly schedules still use Gregorian dates.
+
+## Password recovery
+
+Open /forgot-password from the login page. Set RESEND_API_KEY and RESET_FROM (a verified Resend sender) in the server environment and restart to enable email. Requests return the same response for registered and unknown addresses. A new code replaces the previous one, at most once a minute. Codes expire after 15 minutes. A successful reset invalidates earlier sessions.
+
+For local recovery, a trusted administrator with database access can run `npm run recover` in a private interactive terminal. Verify account ownership first. Enter the registered address, then paste the code into the reset page with that address. Keep codes out of logs and chats. The command uses the database configured in .env.
+
+## Administration
+
+Set ADMIN_USER_IDS in the server environment to a comma-separated list of existing User IDs and restart Next.js. Leave empty to disable platform access. The Profile page links authorized users to /admin. This access exposes account names, email addresses and group metadata. Administrators can end non-admin sessions and invalidate pending reset codes. They can remove reported draft listings from Discover or restore previously hidden listings. These listing changes are recorded in AuditLog and leave group membership and ledgers intact.
+
+## Connection handling
+
+For Neon, the application defaults to three connections per Prisma client, a 90-second idle lifetime, 20 seconds to connect and 30 seconds waiting for the pool. Explicit DATABASE_URL parameters override the defaults. Restart the dev server after a pool configuration change. Selected independent reads retry once on a transient connection failure. Writes and transactions are never automatically replayed.
+
+## Installation, invitations and profiles
+
+Serve over HTTPS for installation on phones. Use the install button where offered or follow the browser instructions under Profile. The offline notice works after the service worker activates. Account data and financial operations require a live connection.
+
+Organizers can expand the invitation QR code on draft Ekubs. It encodes the current origin and the private invitation path locally. Use a phone-accessible HTTPS address instead of localhost for cross-device tests. Treat the QR code like the private link.
+
+Profile edits allow a name, optional phone number and optional JPEG or PNG (800 KiB, 16 megapixels). Photos are cropped to 256 pixels square. Phone numbers and photos are private to the signed-in account in the UI.
+
 ## Checks
 
 | Command | Coverage |

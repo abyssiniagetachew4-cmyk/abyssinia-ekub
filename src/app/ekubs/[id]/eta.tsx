@@ -1,8 +1,10 @@
 import { getUi } from "@/i18n/ui";
+import { readWithRetry } from "@/lib/database-read";
 import { prisma } from "@/lib/prisma";
 import { preview, remaining, room, snapshot } from "@/lib/eta";
 import { manage } from "@/app/eta-actions";
 import Submit from "@/app/submit";
+import WinnerReveal from "./winner-reveal";
 import Presence from "./presence";
 
 type Props = { group: string; actor: string; weekly: boolean };
@@ -11,14 +13,14 @@ export default async function Eta({ group, actor, weekly }: Props) {
   const { t, format, etb } = await getUi();
   const label = weekly ? t("week") : t("round");
   const [data, history] = await Promise.all([
-    room(prisma, group, actor),
-    prisma.round.findMany({
+    readWithRetry(() => room(prisma, group, actor)),
+    readWithRetry(() => prisma.round.findMany({
       where: { equbId: group, payout: { isNot: null }, equb: { OR: [
         { organizerId: actor }, { memberships: { some: { userId: actor, approved: true } } },
       ] } },
       orderBy: { number: "asc" },
       select: {
-        number: true, winnerName: true, fallbackReason: true, drawnAt: true,
+        number: true, winnerShareId: true, winnerName: true, fallbackReason: true, drawnAt: true,
         payout: { select: { amountSantim: true, settlements: { select: {
           amountSantim: true, debt: { select: { round: { select: { number: true, winnerName: true } } } },
         } } } },
@@ -26,11 +28,11 @@ export default async function Eta({ group, actor, weekly }: Props) {
           membership: { select: { user: { select: { name: true } } } },
         } } } },
       },
-    }),
+    })),
   ]);
   const round = data?.rounds[0];
   const admin = data?.organizerId === actor;
-  const plan = data && round?.winnerUserId ? await preview(prisma, group, data) : null;
+  const plan = data && round?.winnerUserId ? await readWithRetry(() => preview(prisma, group, data)) : null;
   const common = <>
     <input type="hidden" name="group" value={group}/>
     <input type="hidden" name="round" value={round?.id}/>
@@ -39,10 +41,10 @@ export default async function Eta({ group, actor, weekly }: Props) {
     {data && round ? <>
       <h2>{t("eta", { period: label, number: round.number })}</h2>
       <p>{t("etaDate", { date: format.dateTime(round.dueDate, { dateStyle: "medium" }), time: data.drawTime })}</p>
+      {round.drawnAt && round.winnerName && round.winnerShareId &&
+        <WinnerReveal key={round.id} name={round.winnerName} share={round.winnerShareId.slice(-8)}/>}
       <Presence key={round.id + round.winnerShareId} group={group} admin={admin} initial={snapshot(data, new Date())}/>
       {plan && <article>
-        <strong>{t("winner", { name: round.winnerName! })}</strong>
-        <p>{t("share", { id: round.winnerShareId!.slice(-8) })}</p>
         {round.fallbackReason && <p>{t("absent", { reason: round.fallbackReason })}</p>}
         <p>{t("collected", { amount: etb(plan.collected) })}</p>
         {plan.deductions.map(d => <p key={d.debtId}>{t("deduct", { amount: etb(d.amountSantim), name: d.name!, period: label, number: d.number })}</p>)}
@@ -86,6 +88,8 @@ export default async function Eta({ group, actor, weekly }: Props) {
       return <article key={r.number}>
         <b>{label} {r.number} · {r.winnerName}</b>
         <p>{t("drawn", { date: format.dateTime(r.drawnAt!, { dateStyle: "medium", timeStyle: "short" }) })}</p>
+        {r.winnerName && r.winnerShareId &&
+          <WinnerReveal name={r.winnerName} share={r.winnerShareId.slice(-8)} historical/>}
         {r.fallbackReason && <p>{t("absent", { reason: r.fallbackReason })}</p>}
         <p>{t("received", { amount: etb(received + recovered) })}</p>
         {recovered > 0 && <p>{t("recovery", { amount: etb(received), extra: etb(recovered) })}</p>}

@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
+import { readWithRetry } from "@/lib/database-read";
 import { prisma } from "@/lib/prisma";
 import { id } from "@/lib/ekub";
 import Rules, { ruleFields } from "@/app/rules";
@@ -23,7 +24,7 @@ export default async function Group({ params }: PageProps<"/ekubs/[id]">) {
   const user = await requireUser();
   const key = id.safeParse((await params).id);
   if (!key.success) notFound();
-  const group = await prisma.equb.findFirst({
+  const group = await readWithRetry(() => prisma.equb.findFirst({
     where: { id: key.data, OR: [
       { organizerId: user.id },
       { memberships: { some: { userId: user.id, approved: true } } },
@@ -33,19 +34,19 @@ export default async function Group({ params }: PageProps<"/ekubs/[id]">) {
         id: true, userId: true, _count: { select: { shares: true } },
       } },
     },
-  });
+  }));
   if (!group) notFound();
   const mine = group.memberships.find(m => m.userId === user.id);
   const total = group.memberships.reduce((sum,m) => sum + m._count.shares, 0);
   const draft = group.status === "DRAFT";
-  const admin = group.organizerId === user.id && await prisma.equb.findUnique({
+  const admin = group.organizerId === user.id && await readWithRetry(() => prisma.equb.findUnique({
     where: { id: key.data, organizerId: user.id },
     select: { inviteCode: true, memberships: {
       select: { id: true, approved: true, requestedShares: true,
         user: { select: { name: true, email: true } }, _count: { select: { shares: true } } },
       orderBy: { approved: "asc" },
     } },
-  });
+  }));
 
   return <div className="detail">
     <Link href="/dashboard">{t("back")}</Link>

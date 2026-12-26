@@ -1,12 +1,16 @@
+import { connectionFailed, readWithRetry } from "@/lib/database-read";
+import DatabaseUnavailable from "../database-unavailable";
+import Calendar from "../calendar";
+import { personalReceipts, receiptFields } from "@/lib/receipts";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import type { Prisma } from "@prisma/client";
+import { summarize } from "@/lib/overview";
 import { getUi } from "@/i18n/ui";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { balances, dashboardQuery, paymentSummary, pendingQuery, reminders } from "@/lib/dashboard";
-import { drawAt, remaining, standing } from "@/lib/eta";
-import { charge } from "@/lib/rounds";
+import { dashboardQuery, pendingQuery } from "@/lib/dashboard";
+import { drawAt } from "@/lib/eta";
+type Ui = Awaited<ReturnType<typeof getUi>>;
 import { ArrowUpRight, Bell, CalendarDays, CircleCheck, Compass, Layers3, Plus, Users, Wallet } from "lucide-react";
 import Submit from "../submit";
 import { leave } from "../ekub-actions";
@@ -15,54 +19,6 @@ import RefreshDashboard from "./refresh";
 export async function generateMetadata() {
   const t = await getTranslations();
   return { title: t("dashboard") };
-}
-
-type Group = Prisma.EqubGetPayload<ReturnType<typeof dashboardQuery>>;
-type Ui = Awaited<ReturnType<typeof getUi>>;
-
-function summarize({ group, userId, ui, now }: { group: Group; userId: string; ui: Ui; now: Date }) {
-  const { t, format, etb } = ui;
-  const owner = group.organizerId === userId;
-  const path = "/ekubs/" + group.id;
-  const period = group.frequency === "WEEKLY" ? t("week") : t("round");
-  const date = (value: Date) => format.dateTime(value, { dateStyle: "medium" });
-  const index = group.rounds.findIndex(r => !r.payout);
-  const current = group.rounds[index];
-  const history = group.rounds.filter(r => r.drawnAt).reverse();
-  const entries = new Map(current?.contributions.map(c => [c.shareId, c]));
-  const price = current ? charge(group, current.dueDate, now).total : 0;
-  const roster = group.memberships.map(member => {
-    const payments = member.shares.map(s => entries.get(s.id));
-    return {
-      ...member, status: standing(payments.map(p => p?.status)),
-      ...paymentSummary(payments, price),
-    };
-  });
-  const mine = roster.find(m => m.userId === userId);
-  const totals = paymentSummary(Array.from(entries.values()), price);
-  const debts = group.rounds.flatMap(r => r.debts.map(d => ({
-    id: d.id, number: r.number, amount: remaining(d),
-    debtor: d.share.membership.userId, name: d.share.membership.user.name,
-    creditor: r.winnerUserId, winner: r.winnerName,
-  }))).filter(d => d.amount > 0);
-  const balance = balances(debts, userId);
-  const next = mine?.unpaid ? current : group.rounds[index + 1];
-  const won = history.filter(r => r.winnerUserId === userId).length;
-  const notices: string[] = [];
-  let drawStatus = "";
-  if (current) {
-    const draw = drawAt(current.dueDate, group.drawTime);
-    const alerts = reminders(now, current.dueDate, draw, !!current.drawnAt, mine?.unpaid ?? 0, mine?.rejected ?? 0);
-    if (alerts.rejected) notices.push(t("rejectionNotice", { count: mine!.rejected }));
-    if (alerts.late) notices.push(t("lateNotice", { amount: etb(mine!.due), date: date(current.dueDate) }));
-    if (alerts.soon) notices.push(t("soonNotice", { amount: etb(mine!.due), date: date(current.dueDate) }));
-    if (alerts.draw) notices.push(t("etaNotice", { date: date(current.dueDate), time: group.drawTime }));
-    if (!current.drawnAt && now >= draw) notices.push(t("joinDraw"));
-    drawStatus = current.drawnAt ? t("winner", { name: current.winnerName! })
-      : current.postponedAt ? t("postponed") : now >= draw ? t("checking") : t("scheduled");
-  }
-  if (owner && totals.pending) notices.push(t("confirmations", { count: totals.pending }));
-  return { group, path, current, history, period, owner, roster, mine, totals, debts, balance, next, won, notices, drawStatus };
 }
 
 function Overview({ model, ui }: { model: ReturnType<typeof summarize>; ui: Ui }) {
@@ -128,9 +84,21 @@ function Overview({ model, ui }: { model: ReturnType<typeof summarize>; ui: Ui }
 }
 
 export default async function Dashboard() {
+  try {
+    return await loadDashboard();
+  } catch (error) {
+    if (!connectionFailed(error)) throw error;
+    return <DatabaseUnavailable/>;
+  }
+}
+
+async function loadDashboard() {
   const user = await requireUser();
-  const [ui, groups, pending] = await Promise.all([
-    getUi(), prisma.equb.findMany(dashboardQuery(user.id)), prisma.membership.findMany(pendingQuery(user.id)),
+  const where = personalReceipts(user.id);
+  const [ui, groups, pending, total, recent] = await Promise.all([
+    getUi(), readWithRetry(() => prisma.equb.findMany(dashboardQuery(user.id))), readWithRetry(() => prisma.membership.findMany(pendingQuery(user.id))),
+    readWithRetry(() => prisma.contribution.aggregate({ where, _sum: { amountSantim: true, lateFeeSantim: true } })),
+    readWithRetry(() => prisma.contribution.findMany({ where, select: receiptFields, orderBy: { createdAt: "desc" }, take: 3 })),
   ]);
   const { t, etb, format } = ui;
   const now = new Date();
@@ -139,6 +107,9 @@ export default async function Dashboard() {
   const notices = active.flatMap(m => m.notices.map(note => ({ path:m.path, name:m.group.name, note })));
   const due = active.reduce((sum, m) => sum + (m.mine?.due ?? 0), 0);
   const shares = active.reduce((sum, m) => sum + (m.mine?.shares.length ?? 0), 0);
+  const debt = models.reduce((sum, m) => sum + m.balance.owe, 0);
+  const next = active.filter(m => !m.current.drawnAt)
+    .sort((a,b) => drawAt(a.current.dueDate, a.group.drawTime).getTime() - drawAt(b.current.dueDate, b.group.drawTime).getTime())[0];
   return <div className="overview">
     {active.length > 0 && <RefreshDashboard/>}
     <header>
@@ -146,8 +117,22 @@ export default async function Dashboard() {
         <small><CalendarDays/> {format.dateTime(now, { dateStyle: "full" })}</small>
         <h1>{t("greeting", { name: user.name.split(/\s+/)[0] })}</h1>
       </div>
+      <Link href="/eta-preview">{t("etaPreview")} <ArrowUpRight/></Link>
+      <Link href="/reports">{t("reports")} <ArrowUpRight/></Link>
+      <Calendar ethiopian={ui.ethiopian}/>
       <Link className="primary" href="/ekubs/new"><Plus/>{t("create")}</Link>
     </header>
+    <section className="metrics">
+      <Link href="/receipts"><Wallet/>{t("paidTotal")}
+        <strong>{etb((total._sum.amountSantim ?? 0) + (total._sum.lateFeeSantim ?? 0))}</strong>
+        {t("receipts")} <ArrowUpRight/>
+      </Link>
+      <div><Layers3/>{t("pastDebt")}<strong>{etb(debt)}</strong></div>
+      <div><CalendarDays/>{t("nextDraw")}
+        {next ? <Link href={next.path}><strong>{next.group.name}</strong>
+          {format.dateTime(next.current.dueDate, { dateStyle: "medium" })} · {next.group.drawTime}</Link> : <strong>—</strong>}
+      </div>
+    </section>
     <div className="summaryGrid">
       <div className="landscape">
         <span><Wallet/> {t("dueNow")}</span>
@@ -159,11 +144,19 @@ export default async function Dashboard() {
       </div>
       <div id="reminders" tabIndex={-1}>
         <h2><Bell/> {t("reminders")} <b>{notices.length}</b></h2>
+        <Link href="/notifications">{t("alerts")} <ArrowUpRight/></Link>
         {!notices.length && <p><CircleCheck/> {t("allClear")}</p>}
         {notices.map(({ path, name, note }) =>
           <Link key={path+note} href={path}><span><b>{name}</b>{note}</span><ArrowUpRight/></Link>)}
       </div>
     </div>
+    {!!recent.length && <section className="recent">
+      <header><h2>{t("recentPaid")}</h2><Link href="/receipts">{t("receipts")} <ArrowUpRight/></Link></header>
+      {recent.map(r => <Link className="receiptRow" key={r.id} href={"/receipts/" + r.id}>
+        <span><CircleCheck/> {r.round.equb.name} · {format.dateTime(r.createdAt, { dateStyle: "medium" })}</span>
+        <b>{etb(r.amountSantim + r.lateFeeSantim)}</b>
+      </Link>)}
+    </section>}
     <header><h2>{t("groups")}</h2><Link href="/discover"><Compass/>{t("discover")}</Link></header>
     {!groups.length && !pending.length && <article><p>{t("empty")}</p></article>}
     {models.map(model => <Overview key={model.path} model={model} ui={ui}/>)}

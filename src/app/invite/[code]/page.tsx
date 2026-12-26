@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { currentUser } from "@/lib/session";
 import { invite, freeShares, capacityFields, firstName } from "@/lib/ekub";
+import { readWithRetry } from "@/lib/database-read";
 import { prisma } from "@/lib/prisma";
 import Rules, { ruleFields } from "@/app/rules";
 import AuthForm from "@/app/auth-form";
@@ -22,13 +23,13 @@ export default async function Invitation({ params, searchParams }: PageProps<"/i
     <p>{t("inviteLogin")}</p>
     <AuthForm key={String((await searchParams).register === "1")} signup={(await searchParams).register === "1"} invite={code.data}/>
   </div>;
-  const group = await prisma.equb.findUnique({
+  const group = await readWithRetry(() => prisma.equb.findUnique({
     where: { inviteCode: code.data, status: "DRAFT" },
     select: { ...ruleFields, ...capacityFields, organizerId: true, organizer: { select: { name: true } } },
-  });
-  const member = group && await prisma.membership.findFirst({
+  }));
+  const member = group && await readWithRetry(() => prisma.membership.findFirst({
     where: { userId: user.id, equb: { inviteCode: code.data } }, select: { id: true },
-  });
+  }));
   const free = group ? freeShares(group) : 0;
   return <div>
     <Link href="/dashboard">{t("back")}</Link>

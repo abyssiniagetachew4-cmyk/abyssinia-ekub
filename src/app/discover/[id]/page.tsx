@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { currentUser } from "@/lib/session";
+import { readWithRetry } from "@/lib/database-read";
 import { prisma } from "@/lib/prisma";
 import { id, capacityFields, freeShares, firstName, publicDraft } from "@/lib/ekub";
 import Rules, { ruleFields } from "@/app/rules";
@@ -24,19 +25,19 @@ export default async function Listing({params, searchParams}: PageProps<"/discov
       <AuthForm key={String(signup)} signup={signup} listing={key.data}/>
     </div>;
   }
-  const g = await prisma.equb.findFirst({
+  const g = await readWithRetry(() => prisma.equb.findFirst({
     where: {id:key.data, ...publicDraft},
     select: {
       ...ruleFields, ...capacityFields, description:true, organizerId:true,
       organizer:{select:{name:true}},
       reports:{where:{reporterId:user.id}, select:{id:true}},
     },
-  });
+  }));
   if (!g) return <div>{back}<p>{t("listingClosed")}</p></div>;
-  const member = await prisma.membership.findUnique({
+  const member = await readWithRetry(() => prisma.membership.findUnique({
     where:{userId_equbId:{userId:user.id,equbId:key.data}},
     select:{id:true,approved:true,requestedShares:true},
-  });
+  }));
   const free = freeShares(g);
   return <div>
     {back}

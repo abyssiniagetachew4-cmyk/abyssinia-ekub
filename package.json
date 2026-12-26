@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "node --test tests/*.test.mjs",
     "test:integration": "node --env-file=.env --test --test-concurrency=1 tests/*.integration.mjs",
+    "recover": "node --env-file=.env prisma/recover.mjs",
     "seed": "node --env-file=.env prisma/seed.mjs"
   },
   "dependencies": {
@@ -20,8 +21,11 @@
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "next-intl": "^4.17.5",
+    "qrcode.react": "^4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "0.35.6",
+    "write-excel-file": "^4.1.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {
