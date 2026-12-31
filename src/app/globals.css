@@ -152,6 +152,204 @@ main > .auth { margin-block: max(36px,calc((100svh - 740px)/2)); }
 .field > svg { position: absolute; left: 15px; color: var(--muted); }
 .field button { position: absolute; right: 6px; }
 
+body:has(main > [data-standalone-auth]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: #37472e url(/login.webp) 33% center / cover no-repeat;
+}
+body:has([data-standalone-auth]) .mast { background: transparent; border: 0; }
+body:has([data-standalone-auth]) .bar { width: 90%; min-height: 94px; }
+body:has([data-standalone-auth]) .brand {
+  color: #063e2c;
+  font: bold clamp(24px, 3.5vw, 58px)/1 Georgia, "Noto Sans Ethiopic Variable", serif;
+  text-shadow: 0 1px 8px #fff5df, 0 0 24px #fff5df;
+}
+body:has([data-standalone-auth]) .brand i { width: 1.25em; height: 1.25em; }
+body:has([data-standalone-auth]) .tools { background: var(--page); border-radius: 14px; padding: 3px; gap: 3px; }
+body main:has(> [data-standalone-auth]) {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 90%;
+  max-width: none;
+  margin-block: 0;
+  padding-bottom: clamp(24px, 6svh, 80px);
+}
+main > .auth[data-standalone-auth] {
+  display: block;
+  width: min(448px, 100%);
+  margin: 0;
+  background: #fff8ebed;
+  border: 1px solid #ffe6a8;
+  box-shadow: inset 0 1px 0 #ffffff85, 0 20px 60px #15261645;
+  --muted: #33463e;
+  --accent: #004b37;
+}
+html[data-night=true] [data-standalone-auth] {
+  background: #08251fee;
+  --muted: #dfebe4;
+  --accent: #a1f6ce;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  main > .auth[data-standalone-auth] {
+    background: rgb(255 248 232 / 68%);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  html[data-night=true] [data-standalone-auth] { background: rgb(5 32 26 / 73%); }
+}
+[data-standalone-auth] .field input {
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+[data-standalone-auth] h1 { font-family: Georgia, "Noto Sans Ethiopic Variable", serif; }
+[data-standalone-auth] .credentials footer + footer { border-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+@media (max-width: 800px) {
+  body:has(main > [data-standalone-auth]) { background-position: 26% center; }
+  body:has([data-standalone-auth]) .bar { min-height: 78px; gap: 8px; }
+  body:has([data-standalone-auth]) .brand { font-size: clamp(17px, 4vw, 25px); }
+  body main:has(> [data-standalone-auth]) { justify-content: center; padding-top: 10svh; }
+}
+[data-standalone-auth] .credentials { padding: clamp(22px, 5vw, 40px); }
+[data-standalone-auth] h1, [data-standalone-auth] h1 + p { text-align: center; }
+[data-standalone-auth] h1::before {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 16px;
+  background: url(/mark.svg) center / contain no-repeat;
+}
+[data-standalone-auth] .passwordRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+.passwordRow label { margin: 0; }
+[data-standalone-auth] form > button { min-height: 50px; }
+
+/* Keep the extra registration field within the sign-in card's footprint. */
+[data-standalone-auth]:has(input[name="name"]) {
+  .credentials { padding-block: 20px; }
+  h1::before { width: 40px; height: 40px; margin-bottom: 8px; }
+  form, label, .credentials footer { margin-top: 12px; }
+  .credentials footer + footer { padding-top: 12px; }
+  .field { margin-top: 4px; }
+  form > button { margin-top: 14px; }
+}
+
+/* Shared workspace and account surfaces */
+@media screen {
+  body:not(:has([data-standalone-auth])) {
+    --page: #fff8e8;
+    --surface: #fffdf7;
+    --muted: #33463e;
+    --accent: #004b37;
+    --line: #e3dac5;
+    --shadow: inset 0 1px 0 #ffffff38, 0 10px 32px #1526161c;
+    --glass: color-mix(in srgb, var(--page) 91%, transparent);
+    --veil: 38%;
+    min-height: 100svh;
+    display: flow-root;
+    isolation: isolate;
+    background: var(--page);
+  }
+  html[data-night=true] body:not(:has([data-standalone-auth])) {
+    --page: #05201a;
+    --surface: #102e26;
+    --muted: #dfebe4;
+    --accent: #a1f6ce;
+    --line: #385449;
+    --shadow: 0 10px 32px #02130e40;
+    --veil: 60%;
+  }
+  /* Keep headings and controls outside cards legible over the photograph. */
+  body:not(:has([data-standalone-auth])):has(main > :is(.overview,.detail,p,section)) {
+    --veil: 90%;
+  }
+  body:not(:has([data-standalone-auth]))::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url(/login.webp) 33% center / cover no-repeat;
+    opacity: calc(100% - var(--veil));
+    pointer-events: none;
+  }
+  body:not(:has([data-standalone-auth])) .mast {
+    background: var(--glass);
+    box-shadow: var(--shadow);
+    border-bottom: 2px solid #cba65b;
+  }
+  .brand, main h1 { font-family: Georgia, "Noto Sans Ethiopic Variable", serif; }
+  .destinations a[aria-current=true] { background: #064c40; color: #fff5db; }
+  .destinations a[aria-current=true] svg { color: var(--gold); }
+  main:not(:has([data-standalone-auth])) {
+    > div:not(.overview,.detail,.auth):not(:has(.auth)),
+    .workspace > div:not(:empty), #reminders, .searchEkubs,
+    .metrics > *, .recent, .groupCard, .listings article {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border-color: color-mix(in srgb, var(--line) 78%, #bd9858);
+    }
+    > div:not(.overview,.detail,.auth):not(:has(.auth)) {
+      background: url(/tibeb.svg) top center / 34px 12px repeat-x, var(--glass);
+      padding-top: clamp(38px, 4vw, 52px);
+    }
+  }
+  .profile .avatar { box-shadow: 0 0 0 4px var(--surface), 0 0 0 6px #c79c4b; }
+  .overview > header:not(.discoverBanner) {
+    padding-block: 4px 20px;
+    border-bottom: 1px solid #bb954e80;
+  }
+  .overview > .discoverBanner {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(20px, 3vw, 36px);
+    min-height: clamp(168px, 19vw, 230px);
+    color: white;
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: url(/tibeb.svg) bottom / 34px 12px repeat-x, #053d31;
+  }
+  .discoverBanner::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 12px 38%;
+    z-index: -1;
+    background: linear-gradient(90deg, #053d31, transparent 50%),
+      url(/login.webp) left 43% / max(125%, 480px) auto no-repeat;
+  }
+  .discoverBanner h1 { max-width: 56%; text-shadow: 0 2px 6px #062f27; }
+  .discoverBanner a {
+    background: #ffda90;
+    color: #083f33;
+    border-radius: 12px;
+    padding: 10px 22px;
+  }
+  main .overview .metrics > :first-child {
+    background: linear-gradient(100deg,#063e35 28%,#063e35a8),
+      url(/login.webp) center / cover, #064c40;
+    color: white;
+  }
+  .metrics > :first-child :is(strong,svg) { color: var(--gold); }
+  .metrics > :first-child small { color: #def5e7; }
+  .listings .openGroup::after { content: "→"; margin-inline-start: 4px; }
+  .metrics > a:hover, .listings article:hover, .groupCard:focus-within {
+    box-shadow: 0 0 0 2px #bb954e88, var(--shadow);
+  }
+}
+
 /* Dashboard and Ekub detail */
 .overview header,.standing { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .overview header > *,.panels > *,.workspace > *, .summaryGrid > * { min-width: 0; }
@@ -164,8 +362,8 @@ main > .auth { margin-block: max(36px,calc((100svh - 740px)/2)); }
   border-radius: 22px;
   color: white;
   background: url(/tibeb.svg) bottom left/36px 13px repeat-x,
-    linear-gradient(95deg,#064c40 18%,#064c40ed 35%,#064c4000 75%),
-    url(/highlands.svg) right bottom/auto 100% no-repeat,#075248;
+    linear-gradient(95deg,#063e35 8%,#063e35e6 38%,#063e3580),
+    url(/login.webp) center 52% / cover no-repeat,#075248;
 }
 .landscape > span, .landscape p { color: #e3f8ec; font-weight: 650; }
 .landscape strong { display: block; font-size: clamp(30px,3.6vw,46px); letter-spacing: -.035em; margin-block: 3px 26px; }
@@ -254,7 +452,7 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 6px
   .searchEkubs,.creation form { grid-template-columns: 1fr 1fr; }
   .searchEkubs label:first-child,.searchEkubs label:nth-child(4) { grid-column: 1/-1; }
   .workspace article,.panels > div { padding: 15px; }
-  .landscape { padding: 22px 18px 28px; background-size: 32px 11px,100% 100%,auto 82%,auto; }
+  .landscape { padding: 22px 18px 28px; }
   .landscape strong { margin-bottom: 16px; }
   .summaryGrid { margin-block: 20px 28px; }
   .groupCard header { align-items: start; }

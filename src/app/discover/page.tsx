@@ -25,7 +25,7 @@ export default async function Discover({ searchParams }: PageProps<"/discover">)
   })) : [];
   const reported = new Set(reports.map(r => r.equbId));
   return <div className="overview">
-    <header>
+    <header className="discoverBanner">
       <h1>{t("discover")}</h1>
       <Link href={user ? "/dashboard" : "/login"}>{user ? t("dashboard") : t("login")}</Link>
     </header>

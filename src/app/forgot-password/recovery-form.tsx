@@ -11,7 +11,8 @@ export default function RecoveryForm({ delivery }: { delivery: boolean }) {
   const [email, setEmail] = useState("");
   const [notice, send, sending] = useActionState(requestCode, "");
   const [result, reset, saving] = useActionState(resetPassword, "");
-  return <div>
+  return <div className="auth" data-standalone-auth>
+    <div className="credentials">
     <h1>{t("resetPass")}</h1>
     {result === "resetDone" ? <p role="status">{t("resetDone")}</p> : <>
       <LocalizedForm action={send}>
@@ -31,5 +32,6 @@ export default function RecoveryForm({ delivery }: { delivery: boolean }) {
       </LocalizedForm>
     </>}
     <footer><Link href="/login">{t("login")}</Link></footer>
+    </div>
   </div>;
 }

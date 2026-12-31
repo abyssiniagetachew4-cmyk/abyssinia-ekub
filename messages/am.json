@@ -100,7 +100,7 @@
   "email": "የኢሜይል አድራሻ",
   "example": "you@example.com",
   "password": "የይለፍ ቃል",
-  "passwordHint": "ቢያንስ 12 ቁምፊዎች፣ ቢበዛ 72 ባይት።",
+  "passwordHint": "ቢያንስ 12 ቁምፊዎች",
   "wait": "እባክዎ ይጠብቁ…",
   "register": "መለያ ይፍጠሩ",
   "login": "ይግቡ",

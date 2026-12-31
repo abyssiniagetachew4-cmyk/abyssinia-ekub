@@ -100,7 +100,7 @@
   "email": "Email address",
   "example": "you@example.com",
   "password": "Password",
-  "passwordHint": "At least 12 characters, up to 72 bytes.",
+  "passwordHint": "At least 12 characters",
   "wait": "Please wait…",
   "register": "Create account",
   "login": "Sign in",

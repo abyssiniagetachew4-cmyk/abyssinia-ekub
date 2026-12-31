@@ -4,6 +4,9 @@ Use a Node.js 24 host that supports Next.js server rendering, Server Actions, co
 
 ## Prepare the environment
 
+- To enable recovery emails, configure `RESEND_API_KEY` and a verified sender in `RESET_FROM`. Test delivery on staging. For manual recovery, follow the [ownership verification and reset procedure](README.md#password-recovery).
+- Set `ADMIN_USER_IDS` to the comma-separated IDs of trusted existing accounts. Leave it empty to disable platform administration. Restart the server after changing these settings.
+
 - Use separate development, preview and production databases. Keep demo accounts and test schemas out of production.
 - Configure `DATABASE_URL` and `SESSION_SECRET` as private runtime environment variables. Keep the same signing secret across replicas and use different secrets for each environment. Changing the secret signs everyone out.
 - Leave `DEMO_PASSWORD` unset. Keep database credentials and secrets out of source control, client bundles and build logs.
@@ -41,4 +44,6 @@ An initial status check can return a nonzero exit code when migrations are pendi
 
 ## Current limits
 
-Presence and draw checks run when an active Ekub page sends a heartbeat. No background scheduler runs draws while everyone is offline. Dashboard reminders are in-app only. Reports are recorded in PostgreSQL and require a review process. Account recovery, identity verification and a moderation console are outside the current release. Before a public launch, plan abuse monitoring, recovery, support and database backups.
+Presence and draw checks run when an active Ekub page sends a heartbeat. No background scheduler runs draws while everyone is offline. Dashboard reminders are in-app only. The app does not verify participant identities.
+
+Before launch, assign someone to review flagged groups in `/admin`, handle support requests and monitor abuse. Administrators can hide reported draft listings from Discover. This leaves memberships and ledgers intact. On staging, verify that ordinary members cannot access the console and that an administrator can hide and restore a reported draft. Test database backup restoration separately.
